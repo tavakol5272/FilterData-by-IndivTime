@@ -8,31 +8,16 @@ Github repository: *[github.com/movestore/FilterData-by-IndivTime](https://githu
 Selects a time section of each track: the first or last specified duration of each track, all locations from or until a specified timestamp, all locations between two timestamps, or a custom time range per track uploaded as a table. Optionally creates an editable table with the first and last timestamp of each track.
 
 ## Documentation
-This App filters the locations of each track to a selected time section. The user chooses one of six time selection modes:
+This App keeps only the part of each track that falls within a chosen time period, for example the first weeks after tagging, a particular season, or a different period for each animal.
 
-1. `First specified duration of each track`
-2. `Last specified duration of each track`
-3. `From a specified timestamp to the end of each track`
-4. `From the start of each track to a specified timestamp`
-5. `Between two specified timestamps`
-6. `Custom time range for each track`
-
-In all modes, both the start and the end of the time range are included in the selection (start <= timestamp <= end). The only exception is an end given as a date only in the custom table (e.g. `2020-08-29`): this includes the whole day, i.e. all locations before midnight of the following day.
-
-Durations in hours, days and weeks are exact lengths of time. Months and years are calendar periods (e.g. 15 Jan + 3 months = 15 Apr; 31 Jan + 1 month = 28/29 Feb).
-
-To make the custom table easy to prepare, the App can create an editable table `track_time_table.csv` with the first and last timestamp of each track of the input data. This table can be downloaded, edited (e.g. changing times or deleting rows of tracks that should be removed) and uploaded again in the mode 'Custom time range for each track'. The timestamps in this table use the international standard format `YYYY-MM-DDTHH:MM:SSZ` (e.g. `2014-08-03T02:01:23Z`), the same format that MoveApps uses for timestamps. It is recommended to keep this format when editing the table.
-
-If the table is opened and saved in Excel, Excel may change the timestamp format (e.g. to `8/3/2014 2:01`) and remove the seconds, depending on the Excel version and settings. The App can also read these Excel formats, but please check the warnings in the logs: dates with `/` are read as month/day/year, and times without seconds are used as `HH:MM:00`. To be safe, check the saved file in a text editor before uploading it.
-
-Tracks without any location in their selected time range are removed from the output. For each track, the logs show the selected time range (start and end, UTC) and how many locations were selected.
+The period can be the same length of time at the start or end of every track, from or until a fixed date, between two fixed dates, or set individually for each track in an uploaded table. To prepare such a table, the App can create one with the first and last date of every track, which can be edited and uploaded again.
 
 ### Application scope
 #### Generality of App usability
 This App was developed for any taxonomic group.
 
 #### Required data properties
-The App should work for any kind of location data. For the mode 'Custom time range for each track', the track IDs in the uploaded table must match the track IDs of the input data exactly.
+The App should work for any kind of location data.
 
 ### Input type
 `move2::move2_loc`
@@ -41,52 +26,56 @@ The App should work for any kind of location data. For the mode 'Custom time ran
 `move2::move2_loc`
 
 ### Artefacts
-`track_time_table.csv`: only created if `Create editable time table` is selected. A csv file with one row per track of the input data and three columns: track ID, timestamp of the first location and timestamp of the last location of the track (format `YYYY-MM-DDTHH:MM:SSZ`, UTC, e.g. `2014-08-03T02:01:23Z`). The column names are taken from the settings `Track ID column name`, `Start timestamp column name` and `End timestamp column name`, so that the table can be edited and directly uploaded in the mode 'Custom time range for each track'.
+`track_time_table.csv`: only created if `Create editable time table` is selected. A csv file with one row per track of the input data and three columns: track ID, timestamp of the first location and timestamp of the last location of the track, in the format `YYYY-MM-DDTHH:MM:SSZ` (UTC, e.g. `2014-08-03T02:01:23Z`). The column names are taken from the settings `Track ID column name`, `Start timestamp column name` and `End timestamp column name`, so the table can be edited and uploaded directly in the mode 'Custom time range for each track'.
 
 ### Settings
-`Time selection mode` (mode): Selects how the time section of each track is chosen. Default: `first`. Options:
+`Time selection mode` (mode): How the time section of each track is chosen. Default: First specified duration of each track. Options:
 
-1. First specified duration of each track (`first`): keeps all locations from the first location of each track until the specified duration has passed (e.g. the first 3 months of each track). All tracks have the same duration, but their start times can differ.
-2. Last specified duration of each track (`last`): keeps all locations from the specified duration before the last location of each track until its last location (e.g. the last 3 months of each track). All tracks have the same duration, but their end times can differ.
-3. From a specified timestamp to the end of each track (`from_time`): keeps all locations at or after the given timestamp (e.g. from 2021-03-15 to the end of each track). All tracks start at the same time, but their durations can differ.
-4. From the start of each track to a specified timestamp (`until_time`): keeps all locations at or before the given timestamp (e.g. from the start of each track to 2023-07-20). All tracks end at the same time, but their durations can differ.
-5. Between two specified timestamps (`between`): keeps all locations between the given start and end timestamps (e.g. from 2023-05-01 to 2023-07-01) for all tracks.
-6. Custom time range for each track (`custom`): keeps for each track the locations between a start and an end timestamp given in an uploaded table (.csv) with one row per track. If the start of a track is empty, its first location is used; if the end is empty, its last location is used. This gives full flexibility over which section of each track is selected.
+1. First specified duration of each track: e.g. the first 3 months of each track.
+2. Last specified duration of each track: e.g. the last 3 months of each track.
+3. From a specified timestamp to the end of each track: e.g. from 2021-03-15 onwards.
+4. From the start of each track to a specified timestamp: e.g. up to 2023-07-20.
+5. Between two specified timestamps: e.g. from 2023-05-01 to 2023-07-01, the same for all tracks.
+6. Custom time range for each track: a separate start and end for each track, given in the `Custom time table`.
 
-`Duration` (duration): Only used for the modes 'First specified duration of each track' and 'Last specified duration of each track'. Length of the time section to select, counted from the first location, or backwards from the last location, of each track. Must be larger than 0. For months and years it must be a whole number. Unit: as selected in `Duration unit`. Default: no default (must be set for these modes).
+`Duration` (duration): Only for modes 1 and 2. Length of the time section, counted from the first or back from the last location of each track. Must be larger than 0; a whole number for months and years. Default: none.
 
-`Duration unit` (duration_unit): Only used for the modes 'First specified duration of each track' and 'Last specified duration of each track'. Unit of the duration. Options: `hours`, `days`, `weeks`, `months`, `years`. Months and years are calendar periods. Default: `days`.
+`Duration unit` (duration_unit): Only for modes 1 and 2. Options: `hours`, `days`, `weeks`, `months`, `years`. Months and years are calendar periods (e.g. 15 Jan + 3 months = 15 Apr). Default: `days`.
 
-`Start timestamp` (start_time): Only used for the modes 'From a specified timestamp to the end of each track' and 'Between two specified timestamps'. All locations at or after this timestamp (UTC) are kept. Default: no default (must be set for these modes).
+`Start timestamp` (start_time): Only for modes 3 and 5. Locations at or after this time (UTC) are kept. Default: none.
 
-`End timestamp` (end_time): Only used for the modes 'From the start of each track to a specified timestamp' and 'Between two specified timestamps'. All locations at or before this timestamp (UTC) are kept. Default: no default (must be set for these modes).
+`End timestamp` (end_time): Only for modes 4 and 5. Locations at or before this time (UTC) are kept. Default: none.
 
-`Custom time table` (custom_table): Only used for the mode 'Custom time range for each track'. A .csv file with one row per track and three columns: track ID, start timestamp and end timestamp. Timestamps must be in UTC. The recommended format is `YYYY-MM-DDTHH:MM:SSZ` (e.g. `2014-08-03T02:01:23Z`), as in the table created by the App. Also accepted are `YYYY-MM-DD HH:MM:SS`, `YYYY-MM-DD HH:MM` and `YYYY-MM-DD`, as well as Excel formats: month/day/year with `/` (e.g. `8/3/2014 2:01`, `8/3/2014 2:01:23`, `8/3/2014 2:01 PM`) and day.month.year with `.` (e.g. `03.08.2014 02:01`). Years must have 4 digits. An empty start uses the first location of the track, an empty end the last location. A date-only end includes the entire day, a date-only start begins at 00:00:00. A time without seconds is used exactly as `HH:MM:00`. Tracks not listed in the table are removed, and each track ID may appear only once. Default: no file.
+`Custom time table` (custom_table): Only for mode 6. A .csv file with one row per track and three columns: track ID (must match the data), start and end timestamp in UTC. Recommended format: `YYYY-MM-DDTHH:MM:SSZ`, as in `track_time_table.csv`; other common formats, including Excel's, are also read. An empty start or end means the first or last location of the track; a date-only end includes the whole day. Default: no file.
 
-`Track ID column name` (track_col): Name of the column with the track IDs in the custom table. Also used as column name in the created time table. Default: `track_id`.
+`Track ID column name` (track_col): Column with the track IDs in the custom table and in `track_time_table.csv`. Default: `track_id`.
 
-`Start timestamp column name` (start_col): Name of the column with the start timestamps in the custom table. Also used as column name in the created time table. Default: `start_timestamp`.
+`Start timestamp column name` (start_col): Column with the start timestamps in the custom table and in `track_time_table.csv`. Default: `start_timestamp`.
 
-`End timestamp column name` (end_col): Name of the column with the end timestamps in the custom table. Also used as column name in the created time table. Default: `end_timestamp`.
+`End timestamp column name` (end_col): Column with the end timestamps in the custom table and in `track_time_table.csv`. Default: `end_timestamp`.
 
-`Create editable time table` (create_table): If selected, the artefact `track_time_table.csv` with the first and last timestamp of each track of the input data is created. Default: `false`.
+`Create editable time table` (create_table): If selected, creates the artefact `track_time_table.csv`. Default: `false`.
+
 
 ### Changes in output data
-The App filters the input data to the selected time section of each track. No columns are added or changed. Tracks without any location in their selected time range are removed.
+The App filters the input data to the selected time section of each track, start and end included. Tracks without locations in their time section are removed. No columns are added or changed.
 
 ### Errors and null handling
-**Setting `mode`:** For the modes 'First specified duration of each track' and 'Last specified duration of each track', the App stops with an error if no `duration` larger than 0 is given, if `duration_unit` is not one of hours, days, weeks, months or years, or if a non-whole number of months or years is given (e.g. 1.5 months). For the modes using timestamps, the App stops with an error if the required `start_time` and/or `end_time` is not given or cannot be read. Settings that are not used by the selected mode are ignored.
+**Missing or invalid settings:** The App stops with an error if a setting required by the selected mode is missing or invalid (e.g. no duration, 1.5 months, an unreadable timestamp). Settings not used by the selected mode are ignored. Empty column name settings fall back to their defaults.
 
-**Start after end:** If the start timestamp is after the end timestamp (in the mode 'Between two specified timestamps' or for a track in the custom table), the App assumes that they were switched, swaps them and gives a warning.
+**Start after end:** If a start is after its end (mode 5 or in the custom table), the App swaps them with a warning.
 
-**Setting `custom_table`:** In the mode 'Custom time range for each track', the App stops with an error if no table is uploaded, if the table does not contain the columns named in `Track ID column name`, `Start timestamp column name` and `End timestamp column name`, if a track ID appears more than once, or if a timestamp cannot be read, e.g. 2-digit years or impossible dates such as `2014-02-31` (the error lists the values that could not be read). Dates with `/` are read as month/day/year: if a value looks like day/month/year (e.g. `14/8/2014`), the App stops instead of guessing, and if a value could be read both ways (e.g. `8/3/2014`), a warning lists these values so that they can be checked. If timestamps have no seconds (e.g. removed by Excel), a warning is given, and an additional warning names the tracks whose last location is excluded because it lies after the end time within the same minute. Track IDs of the table that are not in the data are ignored with a warning. Tracks of the data that are not in the table are removed with a warning.
+**Custom table:** The App stops with an error if no table is uploaded, if a named column is missing, if a track ID appears more than once, or if a timestamp cannot be read (the error lists these values). Dates with `/` are read as month/day/year; values that look like day/month/year stop the App, and values that could be read both ways are listed in a warning. Track IDs not in the data are ignored, and tracks missing from the table are removed, both with a warning.
 
-**Column name settings:** If `Track ID column name`, `Start timestamp column name` or `End timestamp column name` is left empty, the default names `track_id`, `start_timestamp` and `end_timestamp` are used.
+**Editing the table in Excel:** Excel may change the timestamp format, remove the seconds, or save with `;` as separator (European settings). Missing seconds give a warning; a `;` separator makes the App stop. Check the file in a text editor before uploading, and save it as comma-separated csv.
 
-**Input data:** Locations without a timestamp are removed with a warning. Tracks without any valid timestamp are removed with a warning; if no location has a valid timestamp, the App returns NULL.
+**Input data:** Locations without a timestamp are removed with a warning.
 
-**No data in time range:** If none of the locations lie in the selected time range(s), the App returns NULL with a warning. Check that the selected timestamps or durations fit the time span of your data.
+**No data:** If no location has a valid timestamp or lies in the selected time range(s), the App returns NULL with a warning.
 
 ### Technical details
-- Time ranges are determined per track; all timestamps are in UTC.
-- The kept data remain unchanged (order, projection, attributes).
+- Each track is processed separately, using `move2::mt_track_id()` and `move2::mt_time()`.
+- The output is a row subset of the input, so order, projection and attributes are unchanged.
+- Months and years are added with the `lubridate` operators `%m+%` / `%m-%` (e.g. 31 Jan + 1 month = 28/29 Feb).
+- Timestamps in the custom table are recognised by fixed patterns rather than guessed, so ambiguous dates are reported.
+- The logs show the selected time range and the number of kept locations for each track.
