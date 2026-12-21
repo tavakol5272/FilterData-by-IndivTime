@@ -112,7 +112,14 @@ read_custom_table <- function(file, track_col, start_col, end_col) {
 
 ### Main Function
 rFunction <- function(data, mode, duration, duration_unit, start_time, end_time,
-                      track_col, start_col, end_col, create_table, ...) {
+                      track_col, start_col, end_col, create_table, filter = "filter", ...) {
+
+  # filter = "filter": keep only the selected locations; filter = "annotate": keep all locations
+  # and annotate them with the attribute 'in_time' ("in" / "out", NA for locations without timestamp)
+  if (is.null(filter)) filter <- "filter"
+  if (!filter %in% c("filter", "annotate")) stop(paste0("Unknown option '", filter, "' for 'Filter data or annotate'. Allowed are: filter, annotate."))
+  filter <- filter == "filter"
+  removed_txt <- if (filter) "removed from the result" else "annotated with in_time = 'out'"
 
   ## Default column names
   # empty column-name settings fall back to the default names
@@ -127,13 +134,21 @@ rFunction <- function(data, mode, duration, duration_unit, start_time, end_time,
   
   # Missing timestamps, and the first and last valid timestamp of each track
   valid <- !is.na(times)
-  if (any(!valid)) logger.warn(paste(sum(!valid), "locations have no timestamp and are removed from the result."))
+  if (any(!valid)) logger.warn(paste(sum(!valid), "locations have no timestamp and are",
+                                     if (filter) "removed from the result." else "annotated with in_time = NA."))
   no_time <- setdiff(track_ids, ids[valid])
-  if (length(no_time) > 0) logger.warn(paste("These tracks have no valid timestamps and are removed from the result:", paste(no_time, collapse = ", ")))
+  if (length(no_time) > 0) logger.warn(paste("These tracks have no valid timestamps and are",
+                                             if (filter) "removed from the result:" else "annotated with in_time = NA:",
+                                             paste(no_time, collapse = ", ")))
   track_ids <- setdiff(track_ids, no_time)
   if (length(track_ids) == 0) {
-    logger.warn("None of your locations have a valid timestamp. The App returns NULL.")
-    return(NULL)
+    if (filter) {
+      logger.warn("None of your locations have a valid timestamp. The App returns NULL.")
+      return(NULL)
+    }
+    logger.warn("None of your locations have a valid timestamp. The App returns all locations with in_time = NA.")
+    data$in_time <- NA_character_
+    return(data)
   }
   minT <- as.POSIXct(tapply(as.numeric(times[valid]), ids[valid], min)[track_ids], origin = "1970-01-01", tz = "UTC")
   maxT <- as.POSIXct(tapply(as.numeric(times[valid]), ids[valid], max)[track_ids], origin = "1970-01-01", tz = "UTC")
@@ -204,9 +219,9 @@ rFunction <- function(data, mode, duration, duration_unit, start_time, end_time,
     unknown <- setdiff(tab$track_id, c(track_ids, no_time))  # in the table, but not in the data
     if (length(unknown) > 0) logger.warn(paste("These track IDs of your table are not in the data and are ignored:", paste(unknown, collapse = ", ")))
     missing <- setdiff(track_ids, tab$track_id) # in the data, but not in the table
-    if (length(missing) > 0) logger.warn(paste("These tracks are not in your table and are removed from the result:", paste(missing, collapse = ", ")))
+    if (length(missing) > 0) logger.warn(paste0("These tracks are not in your table and are ", removed_txt, ": ", paste(missing, collapse = ", ")))
 
-    # Both give a warning. Tracks that are not in the table are removed.
+    # Both give a warning. Tracks that are not in the table are removed (or annotated 'out').
     m <- match(track_ids, tab$track_id)
     time1 <- tab$start[m]
     timeN <- tab$end[m]
@@ -263,18 +278,29 @@ rFunction <- function(data, mode, duration, duration_unit, start_time, end_time,
     n_in <- sum(keep[ids == id])
     n_all <- sum(ids == id)
     if (is.na(time1[id])) {
-      logger.info(paste0("Track ", id, ": not in your table, the track is removed."))
+      logger.info(paste0("Track ", id, ": not in your table, the track is ", if (filter) "removed." else "annotated with in_time = 'out'."))
       next
     }
     # selected time range of the track; a date-only end is shown as that date (whole day included)
     range_txt <- paste("from", format(time1[id], "%Y-%m-%d %H:%M:%S", tz = "UTC"), "to",
                        if (end_excl[id]) paste(format(timeN[id] - 1, "%Y-%m-%d", tz = "UTC"), "(whole day)") else format(timeN[id], "%Y-%m-%d %H:%M:%S", tz = "UTC"),
                        "(UTC)")
-    if (n_in == 0) logger.info(paste0("Track ", id, ": selected time range ", range_txt, ". No locations in this time range, the track is removed.")) else
+    if (n_in == 0) logger.info(paste0("Track ", id, ": selected time range ", range_txt, ". No locations in this time range, the track is ",
+                                      if (filter) "removed." else "annotated with in_time = 'out'.")) else
       logger.info(paste0("Track ", id, ": selected time range ", range_txt, ". ", n_in, " of ", n_all, " locations selected."))
   }
 
-  ## Result                     
+  ## Result
+  if (!filter) {
+    # annotate: keep all locations, "in" / "out" of the selected time range, NA without timestamp
+    if ("in_time" %in% names(data)) logger.warn("Your data already has an attribute 'in_time'. It is overwritten.")
+    in_time <- ifelse(keep, "in", "out")
+    in_time[!valid] <- NA
+    data$in_time <- in_time
+    if (!any(keep)) logger.warn("None of your data lie in the selected time range(s). All locations are annotated with in_time = 'out'.")
+    logger.info(paste("Annotation successful.", sum(keep), "of", nrow(data), "locations are in the selected time range(s) (in_time = 'in'). All locations are returned."))
+    return(data)
+  }
   if (!any(keep)) {
     logger.warn("None of your data lie in the selected time range(s). The App returns NULL.")
     result <- NULL
